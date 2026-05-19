@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Apple Saver - Topic Switcher Edition</title>
+    <style>
+        :root {
+            --primary-color: #4CAF50;
+            --accent-color: #FF5722;
+            --bg-color: #E8F5E9;
+            --blue-color: #2196F3;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: #333;
+        }
+
+        h1 {
+            color: #2E7D32;
+            margin-bottom: 5px;
+            font-size: 2.5rem;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+        }
+
+        .score-board {
+            font-size: 1.2rem;
+            font-weight: bold;
+            background: white;
+            padding: 8px 20px;
+            border-radius: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            display: flex;
+            gap: 20px;
+        }
+
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 600px;
+            text-align: center;
+        }
+
+        /* Screen Manager */
+        .screen { display: none; }
+        .active { display: block !important; }
+
+        .btn {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 15px 24px;
+            font-size: 1.1rem;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin: 10px;
+            font-weight: bold;
+        }
+
+        .btn:hover { transform: scale(1.05); background-color: #388E3C; }
+        
+        /* Small utilities button */
+        .btn-small {
+            background-color: var(--blue-color);
+            color: white;
+            border: none;
+            padding: 6px 14px;
+            font-size: 0.9rem;
+            border-radius: 15px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+        .btn-small:hover { background-color: #1976D2; }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        /* CSS Tree Graphics */
+        .tree-container {
+            position: relative;
+            width: 200px;
+            height: 200px;
+            margin: 0 auto 20px;
+        }
+
+        .tree-leaves {
+            width: 160px;
+            height: 160px;
+            background: #4CAF50;
+            border-radius: 50%;
+            position: absolute;
+            top: 10px;
+            left: 20px;
+            box-shadow: inset -10px -10px 0 rgba(0,0,0,0.1);
+            z-index: 1;
+        }
+
+        .tree-trunk {
+            width: 30px;
+            height: 60px;
+            background: #795548;
+            position: absolute;
+            bottom: 0;
+            left: 85px;
+            border-radius: 4px;
+            z-index: 1;
+        }
+
+        .apples-zone {
+            position: absolute;
+            width: 140px;
+            height: 110px;
+            top: 30px;
+            left: 30px;
+            z-index: 2;
+        }
+
+        .apple-wrapper {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+        }
+
+        .apple {
+            width: 24px;
+            height: 24px;
+            background: #f44336;
+            border-radius: 50%;
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            transition: all 0.5s ease;
+            box-shadow: inset -3px -3px 0 rgba(0,0,0,0.2);
+            opacity: 1;
+            z-index: 3;
+        }
+        .apple::before {
+            content: '';
+            position: absolute;
+            top: -4px;
+            left: 11px;
+            width: 2px;
+            height: 6px;
+            background: #5d4037;
+        }
+
+        /* Positions of 6 Apple Wrappers */
+        .apple-wrapper:nth-child(1) { top: 15px; left: 20px; }
+        .apple-wrapper:nth-child(2) { top: 10px; left: 60px; }
+        .apple-wrapper:nth-child(3) { top: 25px; left: 100px; }
+        .apple-wrapper:nth-child(4) { top: 55px; left: 15px; }
+        .apple-wrapper:nth-child(5) { top: 60px; left: 55px; }
+        .apple-wrapper:nth-child(6) { top: 50px; left: 95px; }
+
+        /* Animated CSS Caterpillar */
+        .caterpillar {
+            position: absolute;
+            width: 28px;
+            height: 12px;
+            background: #8BC34A;
+            border-radius: 10px;
+            top: 10px;
+            left: -5px;
+            z-index: 4;
+            opacity: 0;
+            transform: scale(0);
+            box-shadow: 1px 1px 2px rgba(0,0,0,0.2);
+        }
+        .caterpillar::after {
+            content: '';
+            position: absolute;
+            width: 3px;
+            height: 3px;
+            background: #333;
+            border-radius: 50%;
+            top: 3px;
+            right: 4px;
+        }
+
+        /* Eating Phase Animations */
+        .apple-wrapper.eating .caterpillar {
+            opacity: 1;
+            transform: scale(1);
+            animation: crawl 0.4s infinite alternate;
+        }
+
+        .apple-wrapper.eating .apple {
+            animation: shrinkAndEaten 0.8s forwards;
+            animation-delay: 0.4s;
+        }
+
+        @keyframes crawl {
+            0% { transform: scaleX(0.8) translateY(0); }
+            100% { transform: scaleX(1.1) translateY(-2px); }
+        }
+
+        @keyframes shrinkAndEaten {
+            0% { transform: scale(1); background: #f44336; }
+            50% { transform: scale(0.6) rotate(10deg); background: #D32F2F; }
+            100% { transform: scale(0); opacity: 0; }
+        }
+
+        .worm-alert {
+            color: #E64A19;
+            font-weight: bold;
+            height: 20px;
+            margin-bottom: 10px;
+        }
+
+        .word-display {
+            font-size: 2.2rem;
+            letter-spacing: 8px;
+            margin: 20px 0;
+            font-family: monospace;
+            font-weight: bold;
+        }
+
+        /* Keyboard */
+        .keyboard {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 8px;
+            margin-top: 20px;
+        }
+
+        .key {
+            background: #eeeeee;
+            border: 1px solid #ccc;
+            padding: 12px 5px;
+            font-size: 1.1rem;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .key:disabled {
+            background: #ddd;
+            color: #aaa;
+            cursor: not-allowed;
+        }
+
+        /* Result Screen */
+        .result-title {
+            font-size: 2.3rem;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+        .success { color: #4CAF50; }
+        .danger { color: #FF5722; }
+
+        .reveal-word {
+            font-size: 2.3rem;
+            color: #1565C0;
+            margin: 15px 0;
+            font-weight: bold;
+            letter-spacing: 2px;
+        }
+        
+        .audio-btn {
+            background: #2196F3;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 20px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 1.1rem;
+            font-weight: bold;
+        }
+
+        .countdown-text {
+            font-size: 1.2rem;
+            color: #555;
+            margin-top: 25px;
+            font-weight: bold;
+            background: #FFF3E0;
+            padding: 10px 20px;
+            border-radius: 10px;
+            display: inline-block;
+        }
+        #countdown-num {
+            color: var(--accent-color);
+            font-size: 1.5rem;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Apple Saver 🍎</h1>
+    <div class="score-board">
+        <div>Total Score: <span id="total-score">0</span></div>
+        <div>Progress: <span id="current-level-display">0/0</span></div>
+    </div>
+
+    <div class="container">
+        <!-- SCREEN 1: TOPIC SELECTION -->
+        <div id="setup-screen" class="screen active">
+            <h2>Pick a Topic to Start!</h2>
+            <div class="grid" id="topic-zone">
+                <button class="btn topic-btn" onclick="startTopicGame('animals')">Animals 🐶</button>
+                <button class="btn topic-btn" onclick="startTopicGame('fruits')">Fruits 🍇</button>
+                <button class="btn topic-btn" onclick="startTopicGame('colors')">Colors 🎨</button>
+                <button class="btn topic-btn" onclick="startTopicGame('school')">School 🎒</button>
+                <button class="btn topic-btn" onclick="startTopicGame('food')">Food 🍔</button>
+                <button class="btn topic-btn" onclick="startTopicGame('vehicles')">Vehicles 🚀</button>
+                <button class="btn topic-btn" onclick="startTopicGame('clothes')">Clothes 👕</button>
+                <button class="btn topic-btn" onclick="startTopicGame('body')">Body Parts 👀</button>
+            </div>
+        </div>
+
+        <!-- SCREEN 2: GAMEPLAY -->
+        <div id="game-screen" class="screen">
+            <div style="display:flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <span id="current-info" style="font-weight:bold; color:#555;">Topic: Animals</span>
+                
+                <!-- Added change topic button here -->
+                <button class="btn-small" onclick="requestChangeTopic()">Change Topic 🏠</button>
+            </div>
+            
+            <div style="display:flex; justify-content: flex-start;">
+                <span id="action-score-feedback" style="color:var(--primary-color); font-weight:bold; font-size:1.1rem;">Find the letters! 🕵️‍♂️</span>
+            </div>
+            
+            <!-- Tree graphics -->
+            <div class="tree-container">
+                <div class="tree-trunk"></div>
+                <div class="tree-leaves"></div>
+                <div class="apples-zone" id="apples-box">
+                    <div class="apple-wrapper"><div class="apple"></div><div class="caterpillar"></div></div>
+                    <div class="apple-wrapper"><div class="apple"></div><div class="caterpillar"></div></div>
+                    <div class="apple-wrapper"><div class="apple"></div><div class="caterpillar"></div></div>
+                    <div class="apple-wrapper"><div class="apple"></div><div class="caterpillar"></div></div>
+                    <div class="apple-wrapper"><div class="apple"></div><div class="caterpillar"></div></div>
+                    <div class="apple-wrapper"><div class="apple"></div><div class="caterpillar"></div></div>
+                </div>
+            </div>
+
+            <div class="worm-alert" id="worm-message">The hungry caterpillar is coming... 🐛</div>
+            
+            <!-- Word Hidden -->
+            <div class="word-display" id="word-hidden">_ _ _ _</div>
+
+            <!-- Virtual Keyboard -->
+            <div class="keyboard" id="virtual-keyboard"></div>
+        </div>
+
+        <!-- SCREEN 3: RESULTS & COUNTDOWN -->
+        <div id="result-screen" class="screen">
+            <div id="result-banner" class="result-title"></div>
+            <p id="score-change-msg"></p>
+            <p style="margin-bottom: 5px; color: #666;">The secret word was:</p>
+            <div class="reveal-word" id="target-word">APPLE</div>
+            <button class="audio-btn" onclick="speakWord()">
+                🔊 Listen (Pronounce)
+            </button>
+            
+            <br>
+            <div class="countdown-text">
+                Next word starts automatically in: <span id="countdown-num">5</span>s
+            </div>
+            <br><br>
+            <!-- Also allow switching right on the scoreboard view -->
+            <button class="btn-small" style="background:#777" onclick="goHome()">Back to Main Menu</button>
+        </div>
+    </div>
+
+    <script>
+        const wordBank = {
+            animals: ["cat", "dog", "pig", "cow", "lion", "duck", "bear", "bird", "monkey", "rabbit", "dolphin", "penguin", "elephant", "giraffe"],
+            fruits: ["fig", "pear", "lime", "plum", "kiwi", "apple", "mango", "grape", "banana", "orange", "coconut", "pineapple", "strawberry"],
+            colors: ["red", "blue", "pink", "gray", "gold", "green", "white", "black", "brown", "purple", "yellow", "orange", "silver"],
+            school: ["pen", "bag", "book", "desk", "ruler", "paper", "class", "board", "pencil", "eraser", "marker", "teacher", "student"],
+            food: ["egg", "ham", "jam", "bun", "rice", "soup", "cake", "fish", "meat", "pizza", "bread", "cheese", "burger", "chicken"],
+            vehicles: ["bus", "car", "van", "jet", "boat", "ship", "taxi", "bike", "train", "truck", "plane", "rocket", "bicycle", "helicopter"],
+            clothes: ["hat", "cap", "coat", "vest", "belt", "sock", "shoe", "pant", "shirt", "dress", "skirt", "jeans", "jacket", "sweater"],
+            body: ["arm", "ear", "eye", "leg", "lip", "hand", "foot", "hair", "face", "nose", "knee", "head", "tooth", "finger", "shoulder"]
+        };
+
+        // Game States
+        let totalScore = 0; 
+        let currentTopic = null;
+        let currentWordList = [];
+        let wordIndex = 0; 
+
+        let currentWord = "";
+        let guessedLetters = [];
+        let maxWrong = 6;
+        let wrongCount = 0;
+        let countdownTimer = null;
+
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playSound(type) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            if (type === 'correct') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+                osc.frequency.setValueAtTime(900, audioCtx.currentTime + 0.1);
+                gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.15);
+            } else if (type === 'crunch') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(120, audioCtx.currentTime);
+                osc.frequency.linearRampToValueAtTime(40, audioCtx.currentTime + 0.2);
+                gain.gain.setValueAtTime(0.4, audioCtx.currentTime);
+                
+                const mod = audioCtx.createOscillator();
+                mod.type = 'sawtooth';
+                mod.frequency.setValueAtTime(80, audioCtx.currentTime);
+                const modGain = audioCtx.createGain();
+                modGain.gain.setValueAtTime(50, audioCtx.currentTime);
+                mod.connect(modGain);
+                modGain.connect(osc.frequency);
+                
+                mod.start();
+                osc.start(); 
+                mod.stop(audioCtx.currentTime + 0.25);
+                osc.stop(audioCtx.currentTime + 0.25);
+            } else if (type === 'win') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(400, audioCtx.currentTime);
+                osc.frequency.setValueAtTime(600, audioCtx.currentTime + 0.1);
+                osc.frequency.setValueAtTime(800, audioCtx.currentTime + 0.2);
+                gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.4);
+            } else if (type === 'lose') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(300, audioCtx.currentTime);
+                osc.frequency.linearRampToValueAtTime(100, audioCtx.currentTime + 0.5);
+                gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.5);
+            }
+        }
+
+        function startTopicGame(topic) {
+            currentTopic = topic;
+            currentWordList = wordBank[topic]; 
+            wordIndex = 0; // Force restart the progress array from 0 for this chosen topic
+            loadRound();
+        }
+
+        function loadRound() {
+            wrongCount = 0;
+            guessedLetters = [];
+            currentWord = currentWordList[wordIndex].toUpperCase();
+
+            document.getElementById('total-score').innerText = totalScore;
+            document.getElementById('current-level-display').innerText = `${wordIndex + 1}/${currentWordList.length}`;
+            
+            let difficultyBadge = "Easy 🌟";
+            if (wordIndex >= 5 && wordIndex < 9) difficultyBadge = "Medium 🌱";
+            else if (wordIndex >= 9) difficultyBadge = "Hard 🔥";
+
+            document.getElementById('current-info').innerText = `Topic: ${currentTopic.toUpperCase()} (${difficultyBadge})`;
+            
+            const feedbackEl = document.getElementById('action-score-feedback');
+            feedbackEl.innerText = "Find the letters! 🕵️‍♂️";
+            feedbackEl.style.color = "#4CAF50";
+
+            document.getElementById('worm-message').innerText = "The hungry caterpillar is coming... Keep it away!";
+
+            const wrappers = document.querySelectorAll('.apple-wrapper');
+            wrappers.forEach(w => w.classList.remove('eating'));
+
+            renderWordDisplay();
+            buildKeyboard();
+            switchScreen('game-screen');
+        }
+
+        function renderWordDisplay() {
+            let displayStr = "";
+            for (let char of currentWord) {
+                if (guessedLetters.includes(char)) {
+                    displayStr += char + " ";
+                } else {
+                    displayStr += "_ ";
+                }
+            }
+            document.getElementById('word-hidden').innerText = displayStr.trim();
+            
+            if (!displayStr.includes('_')) {
+                endGame(true);
+            }
+        }
+
+        function buildKeyboard() {
+            const keyboardBox = document.getElementById('virtual-keyboard');
+            keyboardBox.innerHTML = "";
+            for (let i = 65; i <= 90; i++) {
+                const char = String.fromCharCode(i);
+                const btn = document.createElement('button');
+                btn.innerText = char;
+                btn.className = "key";
+                btn.onclick = () => guess(char, btn);
+                keyboardBox.appendChild(btn);
+            }
+        }
+
+        function guess(letter, buttonElement) {
+            buttonElement.disabled = true;
+            guessedLetters.push(letter);
+
+            const feedbackEl = document.getElementById('action-score-feedback');
+
+            if (currentWord.includes(letter)) {
+                playSound('correct');
+                
+                totalScore += 10;
+                document.getElementById('total-score').innerText = totalScore;
+                
+                feedbackEl.innerText = "+10 Points! Correct! ✨";
+                feedbackEl.style.color = "#4CAF50";
+                
+                renderWordDisplay();
+            } else {
+                wrongCount++;
+                
+                totalScore = Math.max(0, totalScore - 15);
+                document.getElementById('total-score').innerText = totalScore;
+                
+                feedbackEl.innerText = "-15 Points! Wrong! ❌";
+                feedbackEl.style.color = "#FF5722";
+                
+                document.getElementById('worm-message').innerText = `CRUNCH! The caterpillar ate an apple! 🐛`;
+                playSound('crunch');
+
+                const wrappers = document.querySelectorAll('.apple-wrapper');
+                if(wrappers[wrongCount - 1]) {
+                    wrappers[wrongCount - 1].classList.add('eating');
+                }
+
+                if (wrongCount >= maxWrong) {
+                    setTimeout(() => { endGame(false); }, 1000);
+                }
+            }
+        }
+
+        function endGame(isWin) {
+            document.getElementById('target-word').innerText = currentWord;
+            const banner = document.getElementById('result-banner');
+            const scoreMsg = document.getElementById('score-change-msg');
+
+            if (isWin) {
+                playSound('win');
+                banner.innerText = "🎉 Brilliant! Word Completed! 🎉";
+                banner.className = "result-title success";
+                scoreMsg.innerText = `Great spelling! Ready to tackle the next word?`;
+                setTimeout(() => { speakWord(); }, 500);
+            } else {
+                playSound('lose');
+                banner.innerText = "Oh no! The tree is empty!";
+                banner.className = "result-title danger";
+                scoreMsg.innerText = "The caterpillar ate all 6 apples. Let's try another word!";
+            }
+
+            document.getElementById('total-score').innerText = totalScore;
+            switchScreen('result-screen');
+            startCountdown();
+        }
+
+        function startCountdown() {
+            let timeLeft = 5;
+            const countdownNumEl = document.getElementById('countdown-num');
+            countdownNumEl.innerText = timeLeft;
+
+            if (countdownTimer) clearInterval(countdownTimer);
+
+            countdownTimer = setInterval(() => {
+                timeLeft--;
+                countdownNumEl.innerText = timeLeft;
+
+                if (timeLeft <= 0) {
+                    clearInterval(countdownTimer);
+                    nextRound();
+                }
+            }, 1000);
+        }
+
+        function nextRound() {
+            wordIndex++; 
+            
+            if (wordIndex < currentWordList.length) {
+                loadRound();
+            } else {
+                alert(`🎉 Incredible! You completed this topic! Your overall score is: ${totalScore} points. Try another topic to keep growing your score!`);
+                goHome();
+            }
+        }
+
+        function speakWord() {
+            if ('speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(currentWord.toLowerCase());
+                utterance.lang = 'en-US';
+                utterance.rate = 0.75; 
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        // Mid-game confirmation to change topic safely
+        function requestChangeTopic() {
+            const userConfirmed = confirm("Do you want to change the vocabulary topic?\n(Note: Your current topic progress will restart from the 1st word, but your Total Score will stay safe!)");
+            if(userConfirmed) {
+                goHome();
+            }
+        }
+
+        function goHome() {
+            if (countdownTimer) clearInterval(countdownTimer);
+            switchScreen('setup-screen');
+            document.getElementById('current-level-display').innerText = "0/0";
+            document.getElementById('total-score').innerText = totalScore; // Keep score intact
+        }
+
+        function switchScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+        }
+    </script>
+</body>
+</html>
+
